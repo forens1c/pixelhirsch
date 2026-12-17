@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Hirsch im Schnee · 8-Bit-Weihnacht</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;color:#eee}body{font-family:ui-monospace,Menlo,monospace}canvas{display:block;width:100%;height:100%;image-rendering:pixelated}button{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));right:max(18px,env(safe-area-inset-right));background:#0b0b0b;color:#eee;border:1px solid #525b68;border-radius:4px;padding:12px 15px;min-height:44px;font:inherit;font-size:13px;cursor:pointer}button:focus-visible{outline:2px solid #f4cb85;outline-offset:3px}button:hover{background:#1b2028}noscript{position:absolute;top:50%;left:0;right:0;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="scene" role="img" aria-label="Ein Pixelhirsch springt durch eine schwarze Winternacht. Ab und zu schneit es und der Weihnachtsmann fliegt im Schlitten vorbei."></canvas>
+<audio id="track" src="./jingle-8bit.mp3" preload="auto" loop></audio>
+<button id="sound" type="button" aria-pressed="false">♫ Musik an</button>
+<noscript>Für den hüpfenden Hirsch braucht dein Browser JavaScript.</noscript>
+<script>
+'use strict';
+const canvas=document.querySelector('#scene'),ctx=canvas.getContext('2d',{alpha:false}),button=document.querySelector('#sound');
+const motion=matchMedia('(prefers-reduced-motion: reduce)');
+let W,H,p; const now=performance.now();
+function size(){p=Math.max(2,Math.floor(Math.min(innerWidth,innerHeight)/105));W=canvas.width=Math.ceil(innerWidth/p);H=canvas.height=Math.ceil(innerHeight/p);ctx.imageSmoothingEnabled=false}
+addEventListener('resize',size);size();
+function box(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+const stars=Array.from({length:72},()=>[Math.random(),Math.random()*.75,Math.random()*6.28,Math.random()]);
+const flakes=Array.from({length:110},()=>[Math.random(),Math.random(),.45+Math.random(),Math.random()]);
+const hide='#231612',shade='#6b3826',fur='#a45935',lit='#d0814f',light='#efaa66',ivory='#e9d8b7';
+function deer(x,y,t,k,still){
+ x=Math.round(x);y=Math.round(y);const r=(a,b,w,h,c)=>box(x+a*k,y+b*k,w*k,h*k,c);
+ const frame=still?0:Math.floor((t%1.35)/1.35*4); 
+ const legs=[[[8,5],[16,18],[36,36],[44,46]],[[7,4],[16,13],[37,42],[45,48]],[[8,13],[17,20],[36,31],[45,41]],[[8,6],[17,19],[38,41],[45,49]]][frame];
+ legs.forEach(([a,b],i)=>{const near=i===0||i===2;r(a,32,4,8,near?fur:shade);r(Math.min(a,b),39,Math.abs(a-b)+4,3,near?fur:shade);r(b,40,4,6,near?shade:hide);r(b,45,5,3,hide);});
+ r(5,25,38,10,shade);r(3,27,9,7,fur);r(7,22,32,12,fur);r(11,20,23,4,lit);r(10,24,28,3,lit);r(13,33,23,3,ivory);
+ r(0,22,7,5,shade);r(0,21,4,3,ivory);
+ r(35,15,12,16,fur);r(40,13,9,13,lit);r(44,23,4,7,ivory);
+ r(43,10,14,12,fur);r(44,10,12,5,lit);r(54,16,8,6,light);r(60,16,3,3,hide);r(53,13,2,2,hide);r(53,13,1,1,'#fff');r(53,21,6,2,ivory);
+ r(43,7,4,7,fur);r(40,6,4,3,lit);r(40,7,3,2,light);
+ r(45,5,3,5,ivory);r(42,1,5,5,ivory);r(39,0,4,2,ivory);r(39,-4,2,5,ivory);r(44,-5,2,8,ivory);
+ r(48,4,3,6,'#ab865e');r(49,0,3,6,'#ab865e');r(52,-3,2,6,'#ab865e');r(49,-5,2,4,'#ab865e');
+}
+function santa(x,y){
+ const r=(a,b,w,h,c)=>box(x+a,y+b,w,h,c);
+ const red='#e74038',gold='#ffd07e';
+ r(1,12,32,4,red);r(4,16,25,3,red);r(27,8,5,7,red);
+ r(1,20,32,1,gold);r(31,18,4,2,gold);r(8,18,1,2,gold);r(25,18,1,2,gold);
+ r(4,5,8,8,'#685237');r(5,4,5,2,gold);
+ r(17,7,8,7,red);r(17,4,8,5,'#ffcda3');r(17,3,9,2,'#fff4df');r(17,0,7,3,red);r(15,0,2,2,'#fff4df');r(22,7,5,3,'#fff4df');r(25,9,5,2,red);r(29,9,15,1,gold);
+ for(const a of [43,61]){r(a,8,10,5,fur);r(a+7,4,5,6,lit);r(a+11,5,3,2,light);r(a+8,1,1,4,ivory);r(a+10,0,1,4,ivory);r(a+1,12,2,3,shade);r(a+7,12,2,3,shade);r(a+5,9,1,3,red);}
+}
+function draw(ms){
+ const t=(ms-now)/1000,still=motion.matches;
+ ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+ const ground=Math.round(H*.76), k=Math.max(1,Math.min(3,Math.floor(Math.min(W,H)/81)));
+ for(const [x,y,a,m] of stars){if(W<140&&m>.65)continue;const on=still||Math.sin(a+t*.8)>.25;box(x*W,y*ground,1,1,on?(m<.13?'#a1a8b8':'#576178'):'#292f3c');}
+ box(0,ground,W,1,'#141a26');for(let i=0;i<W;i+=9)if((i*3)%11<6)box(i,ground+3+i%5,(i%7)+1,1,'#222738');
+ if(!still){
+  const cycle=t%44;
+  if((cycle>3&&cycle<14)||(cycle>24&&cycle<31)){
+    const alpha=cycle<14?Math.min(1,(cycle-3)/2,(14-cycle)/2):Math.min(1,(cycle-24)/2,(31-cycle)/2);
+    ctx.globalAlpha=Math.max(0,alpha);
+    for(const [x,y,s,b] of flakes){const fy=((y+t*(.07+s*.038))%1)*(ground+4);box((x*W+t*s*3+Math.sin(y*12+t)*2)%W,fy,b>.87?2:1,1,b>.75?'#d8e0ef':'#8c99ad');}
+    ctx.globalAlpha=1;
+  }
+  if(cycle>16&&cycle<23){let f=(cycle-16)/7;santa(-79+(W+82)*f,H*.22+Math.sin(f*7)*4);}
+ }
+ const hop=still?0:Math.pow(Math.sin(Math.PI*(t%1.35)/1.35),1.25);
+ const x=W/2-31*k+(still?0:Math.sin(t*.8)*3*k);
+ ctx.globalAlpha=.58-hop*.33;box(x+7*k,ground+2,49*k,2,'#332028');ctx.globalAlpha=1;
+ deer(x,ground-47*k-hop*13*k,t,k,still);
+ requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+const music=document.querySelector('#track');
+let starting=false;
+function caption(on){button.textContent=on?'♫ Musik aus':'♫ Musik an';button.setAttribute('aria-pressed',String(on))}
+music.addEventListener('playing',()=>caption(true));
+music.addEventListener('pause',()=>caption(false));
+button.addEventListener('click',async()=>{
+ if(starting)return;
+ if(!music.paused){music.pause();return;}
+ starting=true;
+ try{
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  await music.play();
+ }catch{caption(false);button.textContent='♫ Erneut versuchen';}
+ finally{starting=false;}
+});
+</script>
+</body>
+</html>
+
