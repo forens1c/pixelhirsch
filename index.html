@@ -3,22 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A tiny 8-bit Christmas card: a jumping deer, Santa and a chiptune in a snowy pixel night.">
 <meta name="theme-color" content="#000000">
 <title>Hirsch im Schnee · 8-Bit-Weihnacht</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;color:#eee}body{font-family:ui-monospace,Menlo,monospace}canvas{display:block;width:100%;height:100%;image-rendering:pixelated}button{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));right:max(18px,env(safe-area-inset-right));background:#0b0b0b;color:#eee;border:1px solid #525b68;border-radius:4px;padding:12px 15px;min-height:44px;font:inherit;font-size:13px;cursor:pointer}button:focus-visible{outline:2px solid #f4cb85;outline-offset:3px}button:hover{background:#1b2028}noscript{position:absolute;top:50%;left:0;right:0;text-align:center}
+#greetings{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#greeting{position:absolute;top:clamp(28px,calc(11% + env(safe-area-inset-top)),100px);left:0;right:0;text-align:center;padding:0 12px;color:#ffe1a3;font-size:clamp(18px,5.4vw,36px);line-height:1.15;font-weight:bold;letter-spacing:.025em;text-shadow:0 2px #4c2b43,0 4px #000;white-space:nowrap;margin:0}
+#sound{bottom:max(15px,env(safe-area-inset-bottom));right:max(15px,env(safe-area-inset-right));color:#ffe1a3}
+@media (max-height:430px) and (orientation:landscape){#greeting{font-size:clamp(18px,4.7vh,25px);top:calc(6% + env(safe-area-inset-top))}}
 </style>
 </head>
 <body>
 <canvas id="scene" role="img" aria-label="Ein Pixelhirsch springt durch eine schwarze Winternacht. Ab und zu schneit es und der Weihnachtsmann fliegt im Schlitten vorbei."></canvas>
-<audio id="track" src="./jingle-8bit.mp3" preload="auto" loop></audio>
+<div id="greetings"><p id="greeting" lang="en">Merry Christmas!</p></div>
 <button id="sound" type="button" aria-pressed="false">♫ Musik an</button>
 <noscript>Für den hüpfenden Hirsch braucht dein Browser JavaScript.</noscript>
 <script>
 'use strict';
 const canvas=document.querySelector('#scene'),ctx=canvas.getContext('2d',{alpha:false}),button=document.querySelector('#sound');
+const greeting=document.querySelector('#greeting');
+const greetings=[
+ ['en','Merry Christmas!'],['de','Frohe Weihnachten!'],['es','¡Feliz Navidad!'],
+ ['fr','Joyeux Noël !'],['it','Buon Natale!'],['nl','Vrolijk kerstfeest!'],
+ ['cs','Veselé Vánoce!'],['zh-Hans','圣诞快乐！']
+];
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
-let W,H,p; const now=performance.now();
+let W,H,p,lastGreeting=-1; const now=performance.now(), greetingTime=8;
+function banner(t,still){
+ const ix=Math.floor(t/greetingTime)%greetings.length;
+ if(ix!==lastGreeting){[greeting.lang,greeting.textContent]=greetings[ix];lastGreeting=ix;}
+ if(still){greeting.style.transform='none';return;}
+ const s=t%greetingTime;
+ const edge=Math.max(innerWidth,420);
+ const ease=x=>x*x*(3-2*x);
+ // Slide in, hold long enough to read, then clear the frame.
+ const x=s<1.6?edge*(1-ease(s/1.6)):s>6.3?-edge*ease((s-6.3)/1.7):0;
+ greeting.style.transform='translateX('+Math.round(x/2)*2+'px)';
+}
 function size(){p=Math.max(2,Math.floor(Math.min(innerWidth,innerHeight)/105));W=canvas.width=Math.ceil(innerWidth/p);H=canvas.height=Math.ceil(innerHeight/p);ctx.imageSmoothingEnabled=false}
 addEventListener('resize',size);size();
 function box(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
@@ -48,20 +70,25 @@ function santa(x,y){
  for(const a of [43,61]){r(a,8,10,5,fur);r(a+7,4,5,6,lit);r(a+11,5,3,2,light);r(a+8,1,1,4,ivory);r(a+10,0,1,4,ivory);r(a+1,12,2,3,shade);r(a+7,12,2,3,shade);r(a+5,9,1,3,red);}
 }
 function draw(ms){
- const t=(ms-now)/1000,still=motion.matches;
+ const t=Math.max(0,(ms-now)/1000),still=motion.matches;
+ banner(t,still);
  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
  const ground=Math.round(H*.76), k=Math.max(1,Math.min(3,Math.floor(Math.min(W,H)/81)));
  for(const [x,y,a,m] of stars){if(W<140&&m>.65)continue;const on=still||Math.sin(a+t*.8)>.25;box(x*W,y*ground,1,1,on?(m<.13?'#a1a8b8':'#576178'):'#292f3c');}
  box(0,ground,W,1,'#141a26');for(let i=0;i<W;i+=9)if((i*3)%11<6)box(i,ground+3+i%5,(i%7)+1,1,'#222738');
  if(!still){
-  const cycle=t%44;
-  if((cycle>3&&cycle<14)||(cycle>24&&cycle<31)){
-    const alpha=cycle<14?Math.min(1,(cycle-3)/2,(14-cycle)/2):Math.min(1,(cycle-24)/2,(31-cycle)/2);
+  const cycle=t%64;
+  if((cycle>3&&cycle<16)||(cycle>25&&cycle<34)||(cycle>44&&cycle<57)){
+    const [a,b]=cycle<16?[3,16]:cycle<34?[25,34]:[44,57];
+    const alpha=Math.min(1,(cycle-a)/2,(b-cycle)/2);
     ctx.globalAlpha=Math.max(0,alpha);
     for(const [x,y,s,b] of flakes){const fy=((y+t*(.07+s*.038))%1)*(ground+4);box((x*W+t*s*3+Math.sin(y*12+t)*2)%W,fy,b>.87?2:1,1,b>.75?'#d8e0ef':'#8c99ad');}
     ctx.globalAlpha=1;
   }
-  if(cycle>16&&cycle<23){let f=(cycle-16)/7;santa(-79+(W+82)*f,H*.22+Math.sin(f*7)*4);}
+  if((cycle>16&&cycle<25)||(cycle>36&&cycle<45)){
+    const f=(cycle-(cycle<25?16:36))/9;
+    santa(-79+(W+82)*f,H*.28+Math.sin(f*7)*4);
+  }
  }
  const hop=still?0:Math.pow(Math.sin(Math.PI*(t%1.35)/1.35),1.25);
  const x=W/2-31*k+(still?0:Math.sin(t*.8)*3*k);
@@ -70,19 +97,88 @@ function draw(ms){
  requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
-const music=document.querySelector('#track');
-let starting=false;
-function caption(on){button.textContent=on?'♫ Musik aus':'♫ Musik an';button.setAttribute('aria-pressed',String(on))}
-music.addEventListener('playing',()=>caption(true));
-music.addEventListener('pause',()=>caption(false));
+// "Schlitten ohne Flugplan": original, 32 bars, A–A′–B–A″.
+const quarter=0.5, barTime=4*quarter;
+const themes=[
+ [[76,0,1],[79,1,1],[81,2,1.5],[79,3.5,.5]],
+ [[76,0,1],[74,1,1],[72,2,2]],
+ [[74,0,1],[77,1,1],[81,2,1],[84,3,1]],
+ [[83,0,1.5],[81,1.5,.5],[79,2,1.65]],
+ [[76,0,.5],[79,.5,.5],[84,1,1],[83,2,1],[81,3,1]],
+ [[79,0,1.5],[76,1.5,.5],[77,2,1],[81,3,1]],
+ [[77,0,1],[76,1,.5],[74,1.5,.5],[79,2,1],[74,3,1]],
+ [[72,0,3.25],[74,3.5,.5]],
+ [[81,0,1.5],[84,1.5,.5],[88,2,2]],
+ [[86,0,1],[84,1,1],[81,2,2]],
+ [[79,0,1],[84,1,1],[89,2,1],[88,3,1]],
+ [[84,0,1.5],[81,1.5,.5],[79,2,2]],
+ [[77,0,1],[81,1,1],[86,2,1.5],[84,3.5,.5]],
+ [[83,0,1],[79,1,1],[74,2,2]],
+ [[77,0,.5],[76,.5,.5],[74,1,1],[83,2,1],[86,3,1]],
+ [[84,0,3.45]]
+];
+const phrase=[0,1,2,3,4,5,6,7,0,1,2,3,4,5,14,15,8,9,10,11,12,13,14,15,0,1,2,3,4,5,14,15];
+const C=[48,55,60,64], Am=[45,52,57,60], F=[41,48,53,57], G=[43,50,55,59], Dm=[50,57,62,65];
+const chords=[C,Am,F,G,Am,F,G,C,C,Am,F,G,Am,F,G,C,Am,Dm,F,C,Dm,G,G,C,C,Am,F,G,Am,F,G,C];
+let audio,master,voiceFilter,timer,playing=false,starting=false,nextBar=0,nextAt=0;
+function label(on){
+ button.textContent=on?'♫ Musik aus / Off':'♫ Musik an / Play';
+ button.setAttribute('aria-pressed',String(on));
+}
+label(false);
+function note(pitch,when,len,kind,volume){
+ const osc=audio.createOscillator(),gain=audio.createGain();
+ const attack=Math.min(.018,len*.18);
+ osc.type=kind;osc.frequency.value=440*2**((pitch-69)/12);
+ gain.gain.setValueAtTime(.0001,when);
+ gain.gain.exponentialRampToValueAtTime(volume,when+attack);
+ gain.gain.exponentialRampToValueAtTime(volume*.52,when+len*.55);
+ gain.gain.exponentialRampToValueAtTime(.0001,when+len);
+ osc.connect(gain);gain.connect(kind==='square'?voiceFilter:master);
+ osc.start(when);osc.stop(when+len+.01);
+ osc.onended=()=>{osc.disconnect();gain.disconnect();};
+}
+function schedule(bar,at){
+ const i=bar%phrase.length, chord=chords[i];
+ for(const [pitch,beat,length] of themes[phrase[i]]){
+   note(pitch,at+beat*quarter,length*quarter*.91,'square',.095);
+   if(i>=16)note(pitch-12,at+(beat+.07)*quarter,length*quarter*.68,'triangle',.035);
+ }
+ for(let q=0;q<4;q++){
+   note(chord[q%2],at+q*quarter,.21,'triangle',q%2?.052:.082);
+   if(i!==31 || q<3)note(chord[2+q%2]+12,at+(q+.5)*quarter,.18,'triangle',.037);
+ }
+ if(i%4===0 || i===8 || i===23){
+   note(chord[3]+24,at+.08,.45,'sine',.032);
+   note(chord[2]+24,at+.35,.36,'sine',.027);
+ }
+}
+function tick(){
+ if(!playing||audio.state!=='running')return;
+ if(nextAt<audio.currentTime-.07){
+   const missed=Math.ceil((audio.currentTime-nextAt)/barTime);
+   nextAt+=missed*barTime;nextBar+=missed;
+ }
+ while(nextAt<audio.currentTime+.20){schedule(nextBar++,nextAt);nextAt+=barTime;}
+}
+function stopped(){
+ const old=audio;playing=false;clearInterval(timer);audio=null;label(false);
+ if(old && old.state!=='closed')old.close().catch(()=>{});
+}
 button.addEventListener('click',async()=>{
  if(starting)return;
- if(!music.paused){music.pause();return;}
+ if(playing){stopped();return;}
  starting=true;
  try{
-  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
-  await music.play();
- }catch{caption(false);button.textContent='♫ Erneut versuchen';}
+   const Audio=window.AudioContext||window.webkitAudioContext;
+   if(!Audio)throw Error('Web Audio not available');
+   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+   audio=new Audio();
+   await audio.resume();
+   master=audio.createGain();master.gain.value=.65;master.connect(audio.destination);
+   voiceFilter=audio.createBiquadFilter();voiceFilter.type='lowpass';voiceFilter.frequency.value=2500;voiceFilter.Q.value=.4;voiceFilter.connect(master);
+   playing=true;nextBar=0;nextAt=audio.currentTime+.05;tick();timer=setInterval(tick,55);label(true);
+ }catch{stopped();button.textContent='♫ Nochmal / Retry';}
  finally{starting=false;}
 });
 </script>
