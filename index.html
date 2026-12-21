@@ -10,14 +10,19 @@
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;color:#eee}body{font-family:ui-monospace,Menlo,monospace}canvas{display:block;width:100%;height:100%;image-rendering:pixelated}button{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));right:max(18px,env(safe-area-inset-right));background:#0b0b0b;color:#eee;border:1px solid #525b68;border-radius:4px;padding:12px 15px;min-height:44px;font:inherit;font-size:13px;cursor:pointer}button:focus-visible{outline:2px solid #f4cb85;outline-offset:3px}button:hover{background:#1b2028}noscript{position:absolute;top:50%;left:0;right:0;text-align:center}
 #greetings{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #greeting{position:absolute;top:clamp(28px,calc(11% + env(safe-area-inset-top)),100px);left:0;right:0;text-align:center;padding:0 12px;color:#ffe1a3;font-size:clamp(18px,5.4vw,36px);line-height:1.15;font-weight:bold;letter-spacing:.025em;text-shadow:0 2px #4c2b43,0 4px #000;white-space:nowrap;margin:0}
-#sound{bottom:max(15px,env(safe-area-inset-bottom));right:max(15px,env(safe-area-inset-right));color:#ffe1a3}
+#music-controls{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));right:max(15px,env(safe-area-inset-right));left:max(15px,env(safe-area-inset-left));display:flex;justify-content:flex-end;align-items:center;gap:6px;flex-wrap:wrap}
+#sound,#song{position:static;color:#ffe1a3;background:#0b0b0b;border:1px solid #525b68;border-radius:4px;padding:8px;min-height:44px;font:inherit;font-size:13px;max-width:100%}
+#song:focus-visible{outline:2px solid #f4cb85;outline-offset:3px}
 @media (max-height:430px) and (orientation:landscape){#greeting{font-size:clamp(18px,4.7vh,25px);top:calc(6% + env(safe-area-inset-top))}}
 </style>
 </head>
 <body>
 <canvas id="scene" role="img" aria-label="Ein Pixelhirsch springt durch eine schwarze Winternacht. Ab und zu schneit es und der Weihnachtsmann fliegt im Schlitten vorbei."></canvas>
 <div id="greetings"><p id="greeting" lang="en">Merry Christmas!</p></div>
+<div id="music-controls" role="group" aria-label="Weihnachtsmusik">
+<select id="song" aria-label="Weihnachtslied auswählen"><option value="snow">Schneeflöckchen, Weißröckchen</option><option value="silent">Stille Nacht</option></select>
 <button id="sound" type="button" aria-pressed="false">♫ Musik an</button>
+</div>
 <noscript>Für den hüpfenden Hirsch braucht dein Browser JavaScript.</noscript>
 <script>
 'use strict';
@@ -98,7 +103,7 @@ function draw(ms){
 }
 requestAnimationFrame(draw);
 // Stille Nacht (Franz Xaver Gruber, 1818). New music-box arrangement, 6/8.
-const eighth=.44, barTime=6*eighth;
+const song=document.querySelector('#song');
 const tune=
 [[[48,55,64],[ ]],
 [[43,55,65],[ ]],
@@ -124,6 +129,12 @@ const tune=
 [[43,55,65],[[67,0,1.5],[65,1.5,0.5],[62,2,1] ]],
 [[48,55,64],[[60,0,5.5] ]],
 [[48,55,64],[]]];
+// Schneeflöckchen, Weißröckchen: traditional melody documented in 1915.
+const snowVerse=[[[50,57,66],[[66,4,1],[67,5,1]]],[[50,57,66],[[69,0,2],[69,2,2],[71,4,2]]],[[45,57,64],[[64,0,2],[64,2,2],[64,4,1],[66,5,1]]],[[45,55,64],[[67,0,2],[67,2,2],[69,4,2]]],[[50,57,66],[[66,0,4],[66,4,1],[67,5,1]]],[[50,57,66],[[69,0,2],[69,2,2],[74,4,2]]],[[45,57,64],[[73,0,2],[71,2,2],[69,4,1],[67,5,1]]],[[50,57,66],[[66,0,2],[67,2,2],[64,4,2]]],[[50,57,66],[[62,0,5.5]]]];
+const snowTune=[...snowVerse,...snowVerse.slice(1)];
+// Supply the pickup for the reprise without an extra full bar.
+snowTune[8]=[snowVerse[8][0],[[62,0,3.8],[66,4,1],[67,5,1]]];
+let score=tune,eighth=.44,barTime=2.64;
 let audio,master,voiceFilter,timer,playing=false,starting=false,nextBar=0,nextAt=0;
 function label(on){
  button.textContent=on?'♫ Musik aus / Off':'♫ Musik an / Play';
@@ -143,7 +154,7 @@ function note(pitch,when,len,kind,volume){
  osc.onended=()=>{osc.disconnect();gain.disconnect();};
 }
 function schedule(bar,at){
- const i=bar%tune.length,[chord,melody]=tune[i];
+ const i=bar%score.length,[chord,melody]=score[i];
  for(const [pitch,beat,length] of melody){
    const when=at+beat*eighth, len=Math.min(2.35,.17+length*eighth);
    note(pitch,when,len,'triangle',.13);
@@ -151,7 +162,7 @@ function schedule(bar,at){
    note(pitch+24,when,.09,'sine',.011);
  }
  for(const [j,beat] of [0,2,3,5].entries()){
-   if(i===tune.length-1 && j>1)break;
+   if(i===score.length-1 && j>1)break;
    note(chord[[0,1,2,1][j]],at+beat*eighth,j===0?1.15:.54,'sine',j===0?.077:.043);
  }
 }
@@ -167,11 +178,12 @@ function stopped(){
  const old=audio;playing=false;clearInterval(timer);audio=null;label(false);
  if(old && old.state!=='closed')old.close().catch(()=>{});
 }
-button.addEventListener('click',async()=>{
+async function startMusic(){
  if(starting)return;
- if(playing){stopped();return;}
  starting=true;
  try{
+   score=song.value==='snow'?snowTune:tune;
+   eighth=song.value==='snow'?.32:.44;barTime=6*eighth;
    const Audio=window.AudioContext||window.webkitAudioContext;
    if(!Audio)throw Error('Web Audio not available');
    try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
@@ -182,7 +194,9 @@ button.addEventListener('click',async()=>{
    playing=true;nextBar=0;nextAt=audio.currentTime+.05;tick();timer=setInterval(tick,55);label(true);
  }catch{stopped();button.textContent='♫ Nochmal / Retry';}
  finally{starting=false;}
-});
+}
+button.addEventListener('click',()=>{if(starting)return;if(playing)stopped();else startMusic();});
+song.addEventListener('change',()=>{if(playing){stopped();startMusic();}});
 </script>
 </body>
 </html>
